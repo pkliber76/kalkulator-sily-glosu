@@ -106,7 +106,7 @@ function compute(q,p){
  const all=Array.from(swings).reduce((a,b)=>a+b,0),coal=2**(n-1);
  return p.map((x,i)=>({...x,swings:swings[i],babs:swings[i]/coal,bnorm:all?swings[i]/all:0,ssi:shapley[i]}));
 }
-const pct=x=>(100*x).toLocaleString('pl-PL',{minimumFractionDigits:3,maximumFractionDigits:6})+'%';
+const pct=x=>(100*x).toLocaleString('pl-PL',{minimumFractionDigits:2,maximumFractionDigits:2})+'%';
 function calculate(){
  const st=$('status');st.className='status';st.textContent='Obliczanie…';
  setTimeout(()=>{try{const {q,p,total}=parse();last=compute(q,p);render(last,q,total);st.textContent=`Gotowe: przeanalizowano ${Number(2**p.length).toLocaleString('pl-PL')} koalicji.`;$('csv').disabled=false;}catch(e){st.textContent=e.message;st.className='status error';$('csv').disabled=true;}},10);
