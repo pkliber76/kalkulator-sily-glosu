@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kalkulator siły głosu — Shapley–Shubik i Banzhaf</title>
+<style>
+:root{--ink:#14272d;--muted:#5d6d71;--teal:#185b5c;--teal2:#2c7775;--line:#c8d6d4;--paper:#fff;--wash:#edf5f3;--cream:#fbf4e8;--orange:#c77b27;--danger:#a53d35}
+*{box-sizing:border-box} body{margin:0;background:#f3f6f5;color:var(--ink);font:16px/1.45 Calibri,Arial,sans-serif}
+.wrap{max-width:1180px;margin:auto;padding:32px 20px 60px}.hero{padding:30px 34px;background:linear-gradient(125deg,#123f43,#206969);color:#fff;border-radius:18px;box-shadow:0 12px 32px #1235}
+.eyebrow{font-size:.75rem;text-transform:uppercase;letter-spacing:.16em;color:#f5be77;font-weight:700}.hero h1{font:700 2.15rem/1.12 Cambria,Georgia,serif;margin:8px 0}.hero p{max-width:780px;margin:0;color:#e5f0ef}
+.grid{display:grid;grid-template-columns:420px 1fr;gap:20px;margin-top:20px}.card{background:var(--paper);border:1px solid #dce6e4;border-radius:14px;padding:22px;box-shadow:0 4px 14px #173b4310}.card h2{font:700 1.32rem Cambria,Georgia,serif;color:#173f43;margin:0 0 15px}
+label{display:block;font-weight:700;margin:13px 0 5px}.hint{font-size:.83rem;color:var(--muted);margin:4px 0 10px}.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}input,select,textarea,button{font:inherit}input,select,textarea{width:100%;border:1px solid #aebfbd;border-radius:8px;padding:10px 11px;background:#fff;color:var(--ink)}textarea{height:292px;resize:vertical;font-family:Consolas,monospace;font-size:.87rem;line-height:1.55}
+input:focus,select:focus,textarea:focus{outline:3px solid #2c77752b;border-color:var(--teal2)}button{border:0;border-radius:8px;padding:11px 15px;font-weight:700;cursor:pointer}.primary{background:var(--orange);color:#fff}.secondary{background:var(--wash);color:var(--teal)}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.status{min-height:24px;margin-top:12px;font-size:.9rem;color:var(--muted)}.status.error{color:var(--danger);font-weight:700}
+.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}.stat{background:var(--wash);border-radius:10px;padding:12px}.stat b{display:block;color:var(--teal);font-size:1.18rem}.stat span{font-size:.8rem;color:var(--muted)}
+.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:10px}table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:.9rem}th{position:sticky;top:0;background:var(--teal);color:#fff;text-align:right;padding:10px}th:first-child,td:first-child{text-align:left}td{padding:9px 10px;border-bottom:1px solid #dce6e4;text-align:right}tbody tr:nth-child(even){background:#f5f8f7}tbody tr:hover{background:#fff3e3}.empty{padding:55px 20px;text-align:center;color:var(--muted)}
+.note{margin-top:18px;padding:14px 16px;background:var(--cream);border-left:4px solid var(--orange);font-size:.88rem}.full{grid-column:1/-1}.method{columns:2;column-gap:30px;font-size:.9rem;color:#3f5156}.method p{margin-top:0}.formula{font-family:Cambria,Georgia,serif;font-style:italic}.foot{text-align:center;color:#738185;font-size:.8rem;margin-top:20px}
+@media(max-width:850px){.grid{grid-template-columns:1fr}.summary{grid-template-columns:1fr}.method{columns:1}.hero{padding:24px}.hero h1{font-size:1.7rem}}
+@media print{body{background:#fff}.wrap{max-width:none;padding:0}.hero{box-shadow:none}.grid{display:block}.card{box-shadow:none;margin:15px 0}.controls,.actions,.hint{display:none}.tablewrap{overflow:visible}th{position:static}.foot{display:none}}
+</style>
+</head>
+<body>
+<main class="wrap">
+ <header class="hero">
+  <div class="eyebrow">Ważone gry głosowania</div>
+  <h1>Kalkulator indeksów siły głosu</h1>
+  <p>Dokładne indeksy Shapleya–Shubika oraz Banzhafa. Wszystkie obliczenia odbywają się lokalnie w przeglądarce — plik działa bez internetu.</p>
+ </header>
+ <section class="grid">
+  <div class="card controls">
+   <h2>Dane gry</h2>
+   <label for="preset">Przykład</label>
+   <select id="preset">
+    <option value="sejm231">Sejm — zwykła większość, pełny skład (231)</option>
+    <option value="sejm276">Sejm — odrzucenie weta, pełny skład (276)</option>
+    <option value="sejm307">Sejm — zmiana Konstytucji, pełny skład (307)</option>
+    <option value="classic">Przykład klasyczny [6; 4, 3, 2, 1]</option>
+    <option value="custom">Własne dane</option>
+   </select>
+   <div class="row">
+    <div><label for="quota">Kwota</label><input id="quota" type="number" min="1" step="1"></div>
+    <div><label for="title">Nazwa gry</label><input id="title" type="text"></div>
+   </div>
+   <label for="players">Gracze i wagi</label>
+   <div class="hint">Jeden gracz w wierszu: <b>nazwa; waga</b>. Maksymalnie 22 graczy.</div>
+   <textarea id="players" spellcheck="false"></textarea>
+   <div class="actions">
+    <button class="primary" id="calculate">Oblicz indeksy</button>
+    <button class="secondary" id="csv" disabled>Eksportuj CSV</button>
+    <button class="secondary" id="print">Drukuj</button>
+   </div>
+   <div id="status" class="status" aria-live="polite"></div>
+  </div>
+  <div class="card">
+   <h2 id="resultTitle">Wyniki</h2>
+   <div id="summary" class="summary" hidden></div>
+   <div class="tablewrap" id="tableBox"><div class="empty">Wybierz przykład lub wpisz dane, a następnie kliknij „Oblicz indeksy”.</div></div>
+   <div class="note"><b>Założenie modelu:</b> każdy wpis jest jednym zwartym graczem, który głosuje „za” albo „przeciw”. Absencja, głosy wstrzymujące się, dyscyplina klubowa i zmienne kworum nie są modelowane.</div>
+  </div>
+  <div class="card full">
+   <h2>Jak czytać wyniki?</h2>
+   <div class="method">
+    <p><b>Znormalizowany indeks Banzhafa</b> pokazuje udział gracza we wszystkich sytuacjach, w których pojedynczy gracz zmienia koalicję wygrywającą w przegrywającą. Suma indeksów wynosi 1.</p>
+    <p><b>Absolutny indeks Banzhafa</b> jest prawdopodobieństwem, że gracz okaże się krytyczny, gdy każda koalicja pozostałych graczy jest jednakowo prawdopodobna.</p>
+    <p><b>Indeks Shapleya–Shubika</b> jest odsetkiem wszystkich kolejności dołączania graczy, w których dany gracz jako pierwszy pozwala osiągnąć kwotę. Suma indeksów wynosi 1.</p>
+    <p>Gra ma postać <span class="formula">[q; w₁, …, wₙ]</span>, gdzie <span class="formula">q</span> jest kwotą, a <span class="formula">wᵢ</span> wagą gracza. Obliczenia są dokładne i obejmują wszystkie <span class="formula">2ⁿ</span> koalicje.</p>
+   </div>
+  </div>
+ </section>
+ <div class="foot">Kalkulator offline • wersja 1.0 • dane przykładowe Sejmu: 9 sierpnia 2026 r.</div>
+</main>
+<script>
+const SEJM = [
+ ['Koalicja Obywatelska',156],['Prawo i Sprawiedliwość',147],['Rozwój Plus',40],
+ ['PSL – Trzecia Droga',32],['Lewica',21],['Konfederacja',16],['Centrum',15],
+ ['Polska 2050',15],['Niezrzeszeni',7],['Demokracja Bezpośrednia',4],['Razem',4],
+ ['Konfederacja Korony Polskiej',3]
+];
+const presets={
+ sejm231:{q:231,t:'Sejm X kadencji — zwykła większość przy pełnym składzie',p:SEJM},
+ sejm276:{q:276,t:'Sejm X kadencji — odrzucenie weta przy pełnym składzie',p:SEJM},
+ sejm307:{q:307,t:'Sejm X kadencji — zmiana Konstytucji przy pełnym składzie',p:SEJM},
+ classic:{q:6,t:'Przykład klasyczny',p:[['A',4],['B',3],['C',2],['D',1]]}
+};
+let last=[];
+const $=id=>document.getElementById(id);
+function loadPreset(key){
+ if(key==='custom')return;
+ const x=presets[key]; $('quota').value=x.q; $('title').value=x.t;
+ $('players').value=x.p.map(v=>v[0]+'; '+v[1]).join('\n'); calculate();
+}
+function parse(){
+ const q=Number($('quota').value); if(!Number.isInteger(q)||q<=0)throw Error('Kwota musi być dodatnią liczbą całkowitą.');
+ const lines=$('players').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+ if(lines.length<1)throw Error('Dodaj co najmniej jednego gracza.');
+ if(lines.length>22)throw Error('Ta wersja dokładna obsługuje maksymalnie 22 graczy.');
+ const p=lines.map((line,i)=>{let a=line.split(';');if(a.length<2)throw Error(`Wiersz ${i+1}: użyj formatu „nazwa; waga”.`);let w=Number(a.pop().trim()),n=a.join(';').trim();if(!n)throw Error(`Wiersz ${i+1}: brak nazwy.`);if(!Number.isInteger(w)||w<0)throw Error(`Wiersz ${i+1}: waga musi być nieujemną liczbą całkowitą.`);return{name:n,w};});
+ const total=p.reduce((s,x)=>s+x.w,0);if(q>total)throw Error(`Kwota (${q}) przekracza sumę wag (${total}).`);return{q,p,total};
+}
+function factorials(n){let f=[1];for(let i=1;i<=n;i++)f[i]=f[i-1]*i;return f;}
+function compute(q,p){
+ const n=p.length,size=2**n,sums=new Float64Array(size),counts=new Uint8Array(size);
+ for(let m=1;m<size;m++){const bit=m&-m,idx=31-Math.clz32(bit),prev=m-bit;sums[m]=sums[prev]+p[idx].w;counts[m]=counts[prev]+1;}
+ const swings=new Float64Array(n),shapley=new Float64Array(n),f=factorials(n),den=f[n];
+ for(let m=0;m<size;m++){if(sums[m]>=q)continue;const s=counts[m];for(let i=0;i<n;i++)if((m&(2**i))===0&&sums[m]+p[i].w>=q){swings[i]++;shapley[i]+=f[s]*f[n-s-1]/den;}}
+ const all=Array.from(swings).reduce((a,b)=>a+b,0),coal=2**(n-1);
+ return p.map((x,i)=>({...x,swings:swings[i],babs:swings[i]/coal,bnorm:all?swings[i]/all:0,ssi:shapley[i]}));
+}
+const pct=x=>(100*x).toLocaleString('pl-PL',{minimumFractionDigits:3,maximumFractionDigits:6})+'%';
+function calculate(){
+ const st=$('status');st.className='status';st.textContent='Obliczanie…';
+ setTimeout(()=>{try{const {q,p,total}=parse();last=compute(q,p);render(last,q,total);st.textContent=`Gotowe: przeanalizowano ${Number(2**p.length).toLocaleString('pl-PL')} koalicji.`;$('csv').disabled=false;}catch(e){st.textContent=e.message;st.className='status error';$('csv').disabled=true;}},10);
+}
+function render(rows,q,total){
+ $('resultTitle').textContent=$('title').value.trim()||'Wyniki';
+ const s=$('summary');s.hidden=false;s.innerHTML=`<div class="stat"><b>${rows.length}</b><span>graczy</span></div><div class="stat"><b>${q}</b><span>kwota przy sumie wag ${total}</span></div><div class="stat"><b>${(100*q/total).toLocaleString('pl-PL',{maximumFractionDigits:2})}%</b><span>wymaganej łącznej wagi</span></div>`;
+ let h='<table><thead><tr><th>Gracz</th><th>Waga</th><th>Sytuacje krytyczne</th><th>Banzhaf<br>znormalizowany</th><th>Banzhaf<br>absolutny</th><th>Shapley–Shubik</th></tr></thead><tbody>';
+ rows.forEach(r=>h+=`<tr><td>${esc(r.name)}</td><td>${r.w}</td><td>${r.swings.toLocaleString('pl-PL')}</td><td>${pct(r.bnorm)}</td><td>${pct(r.babs)}</td><td>${pct(r.ssi)}</td></tr>`);
+ $('tableBox').innerHTML=h+'</tbody></table>';
+}
+function esc(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function csv(){if(!last.length)return;const rows=[['Gracz','Waga','Sytuacje krytyczne','Banzhaf znormalizowany','Banzhaf absolutny','Shapley-Shubik'],...last.map(r=>[r.name,r.w,r.swings,r.bnorm,r.babs,r.ssi])];const text='\uFEFF'+rows.map(r=>r.map(x=>'"'+String(x).replaceAll('"','""')+'"').join(';')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));a.download='indeksy_sily_glosu.csv';a.click();URL.revokeObjectURL(a.href);}
+$('preset').addEventListener('change',e=>loadPreset(e.target.value));$('calculate').onclick=calculate;$('csv').onclick=csv;$('print').onclick=()=>print();loadPreset('sejm231');
+</script>
+</body>
+</html>
